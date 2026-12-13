@@ -101,17 +101,30 @@ class BleMeshTransport(context: Context) : MeshTransport {
         var characteristic: BluetoothGattCharacteristic? = null
     }
 
-    override fun startDiscovery() {
+    override fun startDiscovery(onFailure: (String) -> Unit) {
+        try {
+            beginDiscovery(onFailure)
+        } catch (_: SecurityException) {
+            onFailure("Allow Bluetooth access in app settings, then try again.")
+        } catch (_: IllegalStateException) {
+            onFailure("Bluetooth is unavailable. Turn it on and try again.")
+        }
+    }
+
+    private fun beginDiscovery(onFailure: (String) -> Unit) {
         val scanner = adapter?.bluetoothLeScanner
         val advertiser = adapter?.bluetoothLeAdvertiser
         if (scanner == null || advertiser == null) {
-            Log.w(TAG, "Bluetooth LE unavailable; cannot start discovery")
+            onFailure("Turn on Bluetooth and try again. This phone must support BLE scanning and advertising.")
             return
         }
 
         // Deferred until here rather than construction: opening a GATT server
         // requires BLUETOOTH_CONNECT, which may not be granted at startup.
-        if (gattServer == null) startGattServer()
+        if (gattServer == null && !startGattServer()) {
+            onFailure("Couldn’t start the Bluetooth service. Try again.")
+            return
+        }
 
         if (scanCallback == null) {
             val callback = object : ScanCallback() {
@@ -129,6 +142,7 @@ class BleMeshTransport(context: Context) : MeshTransport {
 
                 override fun onScanFailed(errorCode: Int) {
                     Log.w(TAG, "BLE scan failed: $errorCode")
+                    onFailure("Bluetooth scan stopped. Wait a moment and try again.")
                 }
             }
             scanCallback = callback
@@ -143,6 +157,7 @@ class BleMeshTransport(context: Context) : MeshTransport {
             val callback = object : AdvertiseCallback() {
                 override fun onStartFailure(errorCode: Int) {
                     Log.w(TAG, "BLE advertise failed: $errorCode")
+                    onFailure("Your phone couldn’t advertise over Bluetooth. Try again.")
                 }
             }
             advertiseCallback = callback
@@ -300,7 +315,7 @@ class BleMeshTransport(context: Context) : MeshTransport {
         runCatching { gatt.close() }
     }
 
-    private fun startGattServer() {
+    private fun startGattServer(): Boolean {
         val server = bluetoothManager.openGattServer(
             appContext,
             object : BluetoothGattServerCallback() {
@@ -338,8 +353,13 @@ class BleMeshTransport(context: Context) : MeshTransport {
                 BluetoothGattCharacteristic.PERMISSION_WRITE
             )
         )
-        server?.addService(service)
+        if (server == null) return false
+        if (!server.addService(service)) {
+            server.close()
+            return false
+        }
         gattServer = server
+        return true
     }
 
     /** MTU is reported before the Link exists, so it is parked here briefly. */

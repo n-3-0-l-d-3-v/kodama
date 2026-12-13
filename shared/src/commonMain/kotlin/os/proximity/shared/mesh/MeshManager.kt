@@ -151,7 +151,10 @@ class MeshManager(
 
     // ---------------------------------------------------------------- discovery
 
+    private var discoveryAttempt = 0L
+
     suspend fun startDiscovery(): Boolean {
+        if (isScanningState.value) return true
         val decision = guardrail.evaluate(
             GuardrailRequest(RequestDirection.OUTBOUND, ActionType.DISCOVER_PEER)
         )
@@ -159,14 +162,23 @@ class MeshManager(
             eventsFlow.emit(MeshEvent.Blocked(decision.reason))
             return false
         }
-        transport.startDiscovery()
+        // The radio can reject startup immediately or report an asynchronous
+        // failure after a stop/retry. Only the current attempt owns the switch.
+        val attempt = ++discoveryAttempt
         isScanningState.value = true
-        return true
+        transport.startDiscovery { reason ->
+            if (attempt == discoveryAttempt) {
+                stopDiscovery()
+                eventsFlow.tryEmit(MeshEvent.Blocked(reason))
+            }
+        }
+        return isScanningState.value
     }
 
     fun stopDiscovery() {
-        transport.stopDiscovery()
+        discoveryAttempt++
         isScanningState.value = false
+        transport.stopDiscovery()
     }
 
     private suspend fun mergeDiscovered(discovered: List<DiscoveredPeer>) = mutex.withLock {

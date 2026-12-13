@@ -60,7 +60,12 @@ class MeshManagerIntegrationTest {
         override val discoveredPeers: Flow<List<DiscoveredPeer>> = peersState
         override val incomingMessages: Flow<IncomingMessage> = inbox
 
-        override fun startDiscovery() {
+        var rejectDiscovery = false
+        var reportFailure: ((String) -> Unit)? = null
+
+        override fun startDiscovery(onFailure: (String) -> Unit) {
+            reportFailure = onFailure
+            if (rejectDiscovery) return onFailure("Bluetooth off")
             peersState.value = listOf(
                 DiscoveredPeer(peer!!.selfAddress, null, -50, 1_000)
             )
@@ -157,6 +162,27 @@ class MeshManagerIntegrationTest {
         alice.manager.start()
         bob.manager.start()
         return alice to bob
+    }
+
+    @Test
+    fun discoveryRecoversAndIgnoresLateCallbacks() = runTest(UnconfinedTestDispatcher()) {
+        val (alice, _) = pair(backgroundScope)
+        val reasons = mutableListOf<String>()
+        backgroundScope.launch {
+            alice.manager.events.collect { if (it is MeshEvent.Blocked) reasons.add(it.reason) }
+        }
+        alice.transport.rejectDiscovery = true
+        assertTrue(!alice.manager.startDiscovery())
+        assertTrue(!alice.manager.isScanning.value)
+        alice.transport.rejectDiscovery = false
+        assertTrue(alice.manager.startDiscovery())
+        val old = checkNotNull(alice.transport.reportFailure)
+        old("Scan failed")
+        assertTrue(!alice.manager.isScanning.value)
+        assertTrue(alice.manager.startDiscovery())
+        old("Late error")
+        assertTrue(alice.manager.isScanning.value)
+        assertEquals(listOf("Bluetooth off", "Scan failed"), reasons)
     }
 
     @Test

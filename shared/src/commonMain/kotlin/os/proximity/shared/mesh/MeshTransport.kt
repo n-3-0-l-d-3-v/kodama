@@ -29,7 +29,8 @@ interface MeshTransport {
     /** Raw bytes received from already-connected peers. */
     val incomingMessages: Flow<IncomingMessage>
 
-    fun startDiscovery()
+    /** Report setup and later scan failures on the discovery caller's thread. */
+    fun startDiscovery(onFailure: (String) -> Unit)
 
     fun stopDiscovery()
 

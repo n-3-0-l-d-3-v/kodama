@@ -59,7 +59,7 @@ class FileTransferIntegrationTest {
         override val discoveredPeers: Flow<List<DiscoveredPeer>> = peersState
         override val incomingMessages: Flow<IncomingMessage> = inbox
 
-        override fun startDiscovery() {
+        override fun startDiscovery(onFailure: (String) -> Unit) {
             peersState.value = listOf(DiscoveredPeer(peer!!.selfAddress, null, -50, 1_000))
         }
 

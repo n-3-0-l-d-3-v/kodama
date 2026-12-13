@@ -58,7 +58,7 @@ class ListSyncIntegrationTest {
         /** Simulates walking out of range: writes are silently lost. */
         var reachable: Boolean = true
 
-        override fun startDiscovery() {
+        override fun startDiscovery(onFailure: (String) -> Unit) {
             peersState.value = listOf(DiscoveredPeer(peer!!.selfAddress, null, -50, 1_000))
         }
 
