@@ -21,4 +21,4 @@ jobs:
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
       - name: Test shared logic and compile Android UI
-        run: ./gradlew --no-daemon :shared:testDebugUnitTest :androidApp:assembleDebug
+        run: ./gradlew --no-daemon :shared:testDebugUnitTest :androidApp:assembleDebug :androidApp:lintDebug

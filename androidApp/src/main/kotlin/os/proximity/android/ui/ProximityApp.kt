@@ -1,8 +1,11 @@
 package os.proximity.android.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
@@ -86,20 +90,30 @@ fun ProximityApp(
         }
 
         val context = LocalContext.current
-        var permissionsGranted by remember {
-            mutableStateOf(
-                requiredPermissions.all {
-                    ContextCompat.checkSelfPermission(context, it) ==
-                        PackageManager.PERMISSION_GRANTED
-                }
-            )
+        fun hasPermissions() = requiredPermissions.all {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+        var permissionsGranted by remember { mutableStateOf(hasPermissions()) }
+        LifecycleResumeEffect(context) {
+            permissionsGranted = hasPermissions()
+            onPauseOrDispose { }
         }
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
-        ) { results -> permissionsGranted = results.values.all { it } }
+        ) {
+            // Cancellation may return an empty map. Check the actual grants.
+            permissionsGranted = hasPermissions()
+        }
 
         if (!permissionsGranted) {
-            PermissionScreen(onRequest = { permissionLauncher.launch(requiredPermissions) })
+            PermissionScreen(
+                onRequest = { permissionLauncher.launch(requiredPermissions) },
+                onSettings = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                    )
+                }
+            )
             return@ProximityTheme
         }
 
@@ -387,7 +401,7 @@ private fun MainScaffold(viewModel: ProximityViewModel, displayName: String) {
 }
 
 @Composable
-private fun PermissionScreen(onRequest: () -> Unit) {
+private fun PermissionScreen(onRequest: () -> Unit, onSettings: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -396,14 +410,18 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            "Bluetooth permission needed",
+            "Find nearby phones",
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Kodama uses Bluetooth to find phones near you. It does not use this " +
-                "for location, and nothing is shared until you approve a connection.",
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                "Allow Nearby devices so Kodama can find and connect to phones over Bluetooth."
+            } else {
+                "This version of Android requires location permission for Bluetooth scans. " +
+                    "Kodama uses the scan to find nearby phones."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -411,6 +429,9 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         Spacer(Modifier.height(28.dp))
         Button(onClick = onRequest, modifier = Modifier.fillMaxWidth()) {
             Text("Grant permission")
+        }
+        TextButton(onClick = onSettings) {
+            Text("Open app settings")
         }
     }
 }

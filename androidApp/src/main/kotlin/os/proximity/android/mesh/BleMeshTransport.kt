@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -274,7 +275,7 @@ class BleMeshTransport(context: Context) : MeshTransport {
                             characteristic,
                             payload,
                             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                        ) == BluetoothGatt.GATT_SUCCESS
+                        ) == BluetoothStatusCodes.SUCCESS
                     } else {
                         @Suppress("DEPRECATION")
                         run {

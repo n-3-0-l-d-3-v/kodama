@@ -181,10 +181,23 @@ alone can miss a compile error in an Android screen.
 In Windows PowerShell, run
 `.\gradlew.bat :shared:testDebugUnitTest :androidApp:assembleDebug`.
 The APK is at `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
-For a Bluetooth smoke test, install the debug APK on two BLE-capable
-Android devices (Android 8 or later). Grant the requested Bluetooth
-permissions, connect the devices and exchange a status update. Check
-that the audit screen distinguishes sending from receiving.
+### Two-phone smoke test
+
+Use two BLE-capable phones, ideally one on Android 8–11 and one on
+Android 12 or newer. Install the debug APK on both. Use test names and
+a short disposable status message.
+
+1. Finish onboarding. Dismiss the permission prompt on one phone. It
+   should stay on **Find nearby phones**. Try **Open app settings**,
+   grant access and return. The nearby screen should open without a restart.
+2. On Android 8–11 allow location for scanning and turn on Location.
+   On Android 12 or newer allow Nearby devices. Enable Bluetooth on both.
+3. Start discovery on both phones. Confirm that each sees the other,
+   then connect and approve the request. Compare fingerprints in person.
+4. Share a status. Check the audit log for **Share your status** on the
+   sender and **Receive a status update** on the receiver. Swap roles.
+5. Record the Android versions, phone models, build commit and first
+   failing step. Keep personal identifiers and message contents out of reports.
 
 If Gradle cannot run in your environment (it needs a loopback socket for
 its daemon, which some sandboxes block), the same suites can be compiled
