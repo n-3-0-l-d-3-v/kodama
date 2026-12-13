@@ -129,6 +129,8 @@ private fun describeAction(action: ActionType, direction: RequestDirection): Str
         ActionType.RELAY_MESSAGE -> "Carry a message for someone else"
         ActionType.SYNC_LIST ->
             if (inbound) "Receive a shared list update" else "Share a list update"
+        ActionType.SHARE_STATUS ->
+            if (inbound) "Receive a status update" else "Share your status"
         ActionType.LEAVE_MESH -> "Send data outside the local mesh"
         ActionType.EXECUTE_CODE -> "Run code sent by another device"
     }

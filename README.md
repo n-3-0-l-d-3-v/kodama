@@ -166,17 +166,25 @@ kodama/
 
 ## Building
 
-Requires JDK 17+ and the Android SDK (Android Studio provides both).
+Use **JDK 17** and **Android SDK Platform 35**. Set `JAVA_HOME` to the JDK
+and `ANDROID_HOME` to your SDK directory, or configure the SDK in Android
+Studio. The Gradle 8.9 wrapper fails during startup with JDK 25. Check
+`./gradlew --version` if your editor and terminal use different JDKs.
+
+Build the app and run the shared tests together. A passing shared suite
+alone can miss a compile error in an Android screen.
 
 ```bash
-./gradlew :androidApp:assembleDebug
+./gradlew :shared:testDebugUnitTest :androidApp:assembleDebug
 ```
 
-Run the test suites — the shared logic is where the guarantees live:
-
-```bash
-./gradlew :shared:testDebugUnitTest
-```
+In Windows PowerShell, run
+`.\gradlew.bat :shared:testDebugUnitTest :androidApp:assembleDebug`.
+The APK is at `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
+For a Bluetooth smoke test, install the debug APK on two BLE-capable
+Android devices (Android 8 or later). Grant the requested Bluetooth
+permissions, connect the devices and exchange a status update. Check
+that the audit screen distinguishes sending from receiving.
 
 If Gradle cannot run in your environment (it needs a loopback socket for
 its daemon, which some sandboxes block), the same suites can be compiled
